@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>面包人追逐 · 全平台</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+            background-color: #000;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: white;
+            z-index: 100;
+            pointer-events: none;
+            text-shadow: 2px 2px 8px black;
+            font-size: 14px;
+        }
+        #bread-counter {
+            background: rgba(2,2,5,0.9);
+            padding: 10px 20px;
+            border-radius: 40px;
+            backdrop-filter: blur(8px);
+            font-size: 20px;
+            font-weight: bold;
+            border: 2px solid #ffaa00;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+        #bread-counter span {
+            color: #ffaa00;
+            font-size: 24px;
+            margin-left: 8px;
+        }
+        #status-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .status-badge {
+            background: rgba(2,2,5,0.9);
+            padding: 8px 15px;
+            border-radius: 30px;
+            backdrop-filter: blur(8px);
+            font-size: 14px;
+            font-weight: bold;
+            border: 2px solid;
+            color: white;
+        }
+        .status-badge.flashlight { border-color: #ffdd44; color: #ffdd44; }
+        .status-badge.circuit { border-color: #44aaff; color: #88ccff; }
+        .status-badge.note { border-color: #88ff88; color: #88ff88; }
+        #darkness-meter {
+            background: rgba(2,2,5,0.9);
+            padding: 8px 15px;
+            border-radius: 30px;
+            backdrop-filter: blur(8px);
+            font-size: 14px;
+            font-weight: bold;
+            border: 2px solid #6644aa;
+            color: #aa99ff;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        #darkness-bar {
+            width: 60px;
+            height: 6px;
+            background: #222;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        #darkness-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6644aa, #220044);
+            transition: width 0.3s;
+        }
+        #message-area {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0,0,0,0.8);
+            padding: 10px 18px;
+            border-radius: 30px;
+            color: #eee;
+            font-size: 14px;
+            backdrop-filter: blur(5px);
+            border-left: 4px solid #ffaa00;
+            z-index: 100;
+            pointer-events: none;
+            max-width: 180px;
+            text-align: right;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            pointer-events: none;
+            z-index: 50;
+        }
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,255,255,0.8);
+            box-shadow: 0 0 15px #ffaa00;
+        }
+        #crosshair::before {
+            width: 3px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        #crosshair::after {
+            width: 100%;
+            height: 3px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        #interact-hint {
+            position: absolute;
+            bottom: 200px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.9);
+            color: #ffaa00;
+            padding: 12px 25px;
+            border-radius: 40px;
+            font-size: 18px;
+            font-weight: bold;
+            backdrop-filter: blur(4px);
+            border: 2px solid #ffaa00;
+            z-index: 150;
+            pointer-events: none;
+            display: none;
+        }
+        #interact-hint.show {
+            display: block;
+        }
+        #touch-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0 20px;
+            z-index: 200;
+            pointer-events: none;
+        }
+        .joystick-area {
+            pointer-events: auto;
+            width: 140px;
+            height: 140px;
+            background: rgba(20,20,30,0.5);
+            border-radius: 70px;
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255,255,255,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: grab;
+        }
+        .joystick-area:active {
+            cursor: grabbing;
+        }
+        .joystick-base {
+            width: 100px;
+            height: 100px;
+            background: rgba(30,30,45,0.7);
+            border-radius: 50px;
+            border: 2px solid rgba(255,170,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .joystick-thumb {
+            width: 50px;
+            height: 50px;
+            background: rgba(255,170,0,0.8);
+            border-radius: 25px;
+            border: 2px solid #ffcc88;
+            box-shadow: 0 0 20px #ffaa00;
+            transition: transform 0.05s;
+            pointer-events: none;
+        }
+        .action-buttons {
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: flex-end;
+        }
+        .jump-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255,100,0,0.7);
+            border-radius: 40px;
+            backdrop-filter: blur(8px);
+            border: 3px solid #ffaa00;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 30px #ff5500aa;
+            cursor: pointer;
+        }
+        .interact-btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(0,150,255,0.7);
+            border-radius: 35px;
+            backdrop-filter: blur(8px);
+            border: 3px solid #44aaff;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 30px #44aaffaa;
+            cursor: pointer;
+        }
+        #speed-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(2,2,5,0.9);
+            padding: 12px 25px;
+            border-radius: 40px;
+            backdrop-filter: blur(8px);
+            color: white;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border: 1px solid #ff6600;
+            pointer-events: auto;
+        }
+        #speed-panel label {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff9933;
+        }
+        #speed-panel input {
+            width: 150px;
+            height: 6px;
+            accent-color: #ff5500;
+        }
+        #speed-value {
+            min-width: 60px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ffdd99;
+        }
+        #restart-btn {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 40px;
+            background: #ff5500;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 22px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 300;
+            box-shadow: 0 0 40px #ff5500aa;
+            border: 2px solid #ffcc88;
+            display: none;
+        }
+        #restart-btn.show {
+            display: block;
+        }
+        #circuit-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10,10,20,0.98);
+            padding: 25px;
+            border-radius: 30px;
+            border: 3px solid #44aaff;
+            z-index: 300;
+            display: none;
+            color: white;
+            text-align: center;
+            width: 320px;
+        }
+        #circuit-panel.show {
+            display: block;
+        }
+        #circuit-panel h2 {
+            color: #44aaff;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        #password-hint-display {
+            font-size: 32px;
+            font-weight: bold;
+            color: #88ff88;
+            text-shadow: 0 0 20px #88ff88;
+            background: #1a2a1a;
+            padding: 10px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            border: 2px solid #88ff88;
+            letter-spacing: 10px;
+        }
+        #circuit-panel input {
+            width: 100%;
+            padding: 15px;
+            font-size: 28px;
+            text-align: center;
+            background: #1a1a2a;
+            border: 3px solid #44aaff;
+            color: #44aaff;
+            border-radius: 15px;
+            margin: 15px 0;
+            font-weight: bold;
+        }
+        #circuit-panel button {
+            padding: 12px 30px;
+            font-size: 20px;
+            background: #44aaff;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+        }
+        .button-row {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+        #instruction {
+            position: absolute;
+            bottom: 180px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ccc;
+            background: rgba(0,0,0,0.7);
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 14px;
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            pointer-events: none;
+            white-space: nowrap;
+            border: 1px solid #555;
+        }
+        @media (max-width: 480px) {
+            #hud { font-size: 12px; }
+            .status-badge { padding: 6px 12px; font-size: 12px; }
+            .joystick-area { width: 120px; height: 120px; }
+            .joystick-base { width: 85px; height: 85px; }
+            .joystick-thumb { width: 45px; height: 45px; }
+            .jump-btn { width: 70px; height: 70px; font-size: 24px; }
+            .interact-btn { width: 60px; height: 60px; font-size: 20px; }
+            #speed-panel { padding: 10px 20px; }
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="game-container">
+        <div id="hud">
+            <div id="bread-counter">🍞 <span id="counter">0/8</span></div>
+            <div id="status-row">
+                <div class="status-badge flashlight">🔦 <span id="flashlight-state">未获取</span></div>
+                <div class="status-badge circuit">⚡ <span id="circuit-state">正常</span></div>
+                <div class="status-badge note">📋 <span id="note-state">未获取</span></div>
+            </div>
+            <div id="darkness-meter">
+                🌑 <div id="darkness-bar"><div id="darkness-fill"></div></div>
+            </div>
+        </div>
+        <div id="message-area">🏃 躲避面包人 · 收集8个面包</div>
+        <div id="instruction">👆 拖动摇杆移动 · 点击按钮跳跃/拾取 · 鼠标拖动视角</div>
+        <div id="crosshair"></div>
+        <div id="interact-hint">✨ 点击拾取</div>
+        
+        <div id="touch-controls">
+            <div class="joystick-area" id="joystick-container">
+                <div class="joystick-base" id="joystick-base">
+                    <div class="joystick-thumb" id="joystick-thumb"></div>
+                </div>
+            </div>
+            <div class="action-buttons">
+                <div class="jump-btn" id="jump-btn">🦘</div>
+                <div class="interact-btn" id="interact-btn">✋</div>
+            </div>
+        </div>
+        
+        <div id="speed-panel">
+            <label>🔥</label>
+            <input type="range" id="speed-slider" min="0.8" max="4.0" step="0.05" value="2.0">
+            <span id="speed-value">2.00x</span>
+        </div>
+        
+        <button id="restart-btn">🍞 重新游玩</button>
+        
+        <div id="circuit-panel">
+            <h2>🔧 电路修复</h2>
+            <div id="password-hint-display">----</div>
+            <input type="text" id="password-input" placeholder="输入密码" maxlength="3" inputmode="numeric">
+            <div class="button-row">
+                <button id="submit-password">确认</button>
+                <button id="cancel-circuit">取消</button>
+            </div>
+            <p id="password-hint" style="color:#ff6666; margin-top:15px;"></p>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        import { Raycaster } from 'three';
+
+        // --- 初始化场景 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a14);
+        scene.fog = new THREE.FogExp2(0x0a0a14, 0.012);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        renderer.domElement.style.position = 'absolute';
+        renderer.domElement.style.top = '0';
+        renderer.domElement.style.left = '0';
+        renderer.domElement.style.zIndex = '1';
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        labelRenderer.domElement.style.zIndex = '2';
+        document.body.appendChild(labelRenderer.domElement);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.8, 5);
+        
+        scene.add(camera);
+
+        const playerVelocity = new THREE.Vector3();
+        let onGround = false;
+        const gravity = 0.015;
+        const jumpStrength = 0.25;
+        const moveSpeed = 0.15;
+        const playerRadius = 0.8;
+        const playerHeight = 1.8;
+        
+        const collidableObjects = [];
+
+        // --- 光照系统 ---
+        const ambientLight = new THREE.AmbientLight(0x334466, 0.35);
+        scene.add(ambientLight);
+        
+        const ceilingLight1 = new THREE.PointLight(0xaaccff, 0.5);
+        ceilingLight1.position.set(0, 8, 0);
+        scene.add(ceilingLight1);
+        
+        const ceilingLight2 = new THREE.PointLight(0xffccaa, 0.3);
+        ceilingLight2.position.set(10, 7, 10);
+        scene.add(ceilingLight2);
+        
+        const ceilingLight3 = new THREE.PointLight(0xaaccff, 0.3);
+        ceilingLight3.position.set(-10, 7, -10);
+        scene.add(ceilingLight3);
+        
+        let circuitBroken = false;
+        let circuitFixed = true;
+        let circuitPanelOpen = false;
+        let hasNote = false;
+        const CORRECT_PASSWORD = "114";
+        
+        const flashlight = new THREE.SpotLight(0xffeedd);
+        flashlight.position.set(0, 0, 0);
+        flashlight.target.position.set(0, 0, -1);
+        flashlight.angle = 0.45;
+        flashlight.penumbra = 0.5;
+        flashlight.decay = 1.5;
+        flashlight.distance = 55;
+        flashlight.castShadow = true;
+        flashlight.shadow.mapSize.width = 1024;
+        flashlight.shadow.mapSize.height = 1024;
+        flashlight.shadow.bias = -0.0001;
+        flashlight.visible = false;
+        scene.add(flashlight);
+        scene.add(flashlight.target);
+        
+        let hasFlashlight = false;
+        
+        // 手电筒模型
+        const flashlightModel = new THREE.Group();
+        const bodyGeo = new THREE.CylinderGeometry(0.25, 0.3, 0.8);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x445566, roughness: 0.5 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.rotation.x = Math.PI / 2;
+        body.position.y = 0.4;
+        flashlightModel.add(body);
+        const headGeo = new THREE.CylinderGeometry(0.3, 0.28, 0.2);
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xccccdd, roughness: 0.3 });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.rotation.x = Math.PI / 2;
+        head.position.y = 0.85;
+        flashlightModel.add(head);
+        const lensGeo = new THREE.SphereGeometry(0.15);
+        const lensMat = new THREE.MeshStandardMaterial({ color: 0xffdd99, emissive: new THREE.Color(0x664400), emissiveIntensity: 0.8 });
+        const lens = new THREE.Mesh(lensGeo, lensMat);
+        lens.position.y = 0.95;
+        lens.position.z = 0.12;
+        flashlightModel.add(lens);
+        
+        const glowLight = new THREE.PointLight(0xffaa66, 0.6);
+        glowLight.position.set(0, 0.95, 0.15);
+        flashlightModel.add(glowLight);
+        
+        flashlightModel.position.set(3, 0.5, 2);
+        flashlightModel.userData.isFlashlight = true;
+        scene.add(flashlightModel);
+        
+        const fLabelDiv = document.createElement('div');
+        fLabelDiv.textContent = '🔦 手电筒';
+        fLabelDiv.style.color = '#ffcc88';
+        fLabelDiv.style.fontSize = '18px';
+        fLabelDiv.style.textShadow = '1px 1px 5px black';
+        fLabelDiv.style.fontWeight = 'bold';
+        const fLabel = new CSS2DObject(fLabelDiv);
+        fLabel.position.set(0, 1.8, 0);
+        flashlightModel.add(fLabel);
+
+        // --- 电路板 (墙上) ---
+        const circuitBoard = new THREE.Group();
+        const boardGeo = new THREE.BoxGeometry(1.5, 1.0, 0.1);
+        const boardMat = new THREE.MeshStandardMaterial({ color: 0x2a5a2a, emissive: new THREE.Color(0x113311), emissiveIntensity: 0.5 });
+        const board = new THREE.Mesh(boardGeo, boardMat);
+        board.position.y = 0.5;
+        circuitBoard.add(board);
+        
+        const lightGeo = new THREE.SphereGeometry(0.1);
+        const redLight = new THREE.Mesh(lightGeo, new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: new THREE.Color(0x440000), emissiveIntensity: 1 }));
+        redLight.position.set(-0.4, 0.7, 0.06);
+        circuitBoard.add(redLight);
+        const blueLight = new THREE.Mesh(lightGeo, new THREE.MeshStandardMaterial({ color: 0x4488ff, emissive: new THREE.Color(0x002244), emissiveIntensity: 1 }));
+        blueLight.position.set(0, 0.7, 0.06);
+        circuitBoard.add(blueLight);
+        const yellowLight = new THREE.Mesh(lightGeo, new THREE.MeshStandardMaterial({ color: 0xffcc44, emissive: new THREE.Color(0x442200), emissiveIntensity: 1 }));
+        yellowLight.position.set(0.4, 0.7, 0.06);
+        circuitBoard.add(yellowLight);
+        
+        circuitBoard.position.set(35, 1.8, -10);
+        circuitBoard.rotation.y = -Math.PI / 2;
+        circuitBoard.userData.isCircuit = true;
+        scene.add(circuitBoard);
+        
+        const cLabelDiv = document.createElement('div');
+        cLabelDiv.textContent = '🔧 电路板';
+        cLabelDiv.style.color = '#88ccff';
+        cLabelDiv.style.fontSize = '16px';
+        cLabelDiv.style.textShadow = '1px 1px 5px black';
+        const cLabel = new CSS2DObject(cLabelDiv);
+        cLabel.position.set(0, 1.5, 0.2);
+        circuitBoard.add(cLabel);
+
+        // --- 大柜台 (靠墙) ---
+        const counterGroup = new THREE.Group();
+        const counterMat = new THREE.MeshStandardMaterial({ color: 0x6b4a3a, roughness: 0.7 });
+        
+        const counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.15, 2.0), counterMat);
+        counterTop.position.y = 1.2;
+        counterTop.position.z = 0;
+        counterGroup.add(counterTop);
+        
+        const counterBase = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.2, 1.8), new THREE.MeshStandardMaterial({ color: 0x5a3a2a }));
+        counterBase.position.y = 0.6;
+        counterBase.position.z = 0;
+        counterGroup.add(counterBase);
+        
+        const drawerGroup = new THREE.Group();
+        const drawerMat = new THREE.MeshStandardMaterial({ color: 0x8b6b4d });
+        const drawerFront = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.45, 0.1), drawerMat);
+        drawerFront.position.y = 0.65;
+        drawerFront.position.z = 0.91;
+        drawerGroup.add(drawerFront);
+        
+        const handleMat = new THREE.MeshStandardMaterial({ color: 0xccaa88 });
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5), handleMat);
+        handle.rotation.z = Math.PI / 2;
+        handle.position.y = 0.65;
+        handle.position.z = 0.98;
+        drawerGroup.add(handle);
+        
+        drawerGroup.userData.isDrawer = true;
+        drawerGroup.userData.opened = false;
+        
+        counterGroup.add(drawerGroup);
+        
+        counterGroup.position.set(-35, 0, 15);
+        counterGroup.rotation.y = Math.PI / 2;
+        counterGroup.userData.isCounter = true;
+        scene.add(counterGroup);
+        collidableObjects.push(counterGroup);
+        
+        const counterLabel = new CSS2DObject(document.createElement('div'));
+        counterLabel.element.textContent = '🪑 柜台';
+        counterLabel.element.style.color = '#ccbbaa';
+        counterLabel.element.style.fontSize = '16px';
+        counterLabel.position.set(0, 2.2, 0);
+        counterGroup.add(counterLabel);
+        
+        // 纸条
+        const noteGroup = new THREE.Group();
+        const notePaper = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.02), new THREE.MeshStandardMaterial({ color: 0xffffee }));
+        notePaper.position.y = 0.65;
+        notePaper.position.z = 0.8;
+        notePaper.rotation.z = 0.1;
+        noteGroup.add(notePaper);
+        const noteText = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.01), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        noteText.position.y = 0.65;
+        noteText.position.z = 0.81;
+        noteText.rotation.z = 0.1;
+        noteGroup.add(noteText);
+        noteGroup.userData.isNote = true;
+        noteGroup.visible = false;
+        counterGroup.add(noteGroup);
+        
+        const noteLabel = new CSS2DObject(document.createElement('div'));
+        noteLabel.element.textContent = '📋 纸条 (114)';
+        noteLabel.element.style.color = '#aaffaa';
+        noteLabel.element.style.fontSize = '14px';
+        noteLabel.position.set(0, 1.0, 0.81);
+        noteGroup.add(noteLabel);
+
+        // --- 创建超大食堂 ---
+        function buildMassiveCanteen() {
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a3a4e, roughness: 0.7 });
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = 0;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            
+            const gridHelper = new THREE.GridHelper(80, 40, 0x557799, 0x334455);
+            gridHelper.position.y = 0.02;
+            scene.add(gridHelper);
+            
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x5a6a7a, roughness: 0.8 });
+            const walls = [
+                [0, 2.5, -40, 80, 5, 1], [0, 2.5, 40, 80, 5, 1],
+                [-40, 2.5, 0, 1, 5, 80], [40, 2.5, 0, 1, 5, 80]
+            ];
+            walls.forEach(([x, y, z, w, h, d]) => {
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+                wall.position.set(x, y, z);
+                wall.receiveShadow = true;
+                wall.castShadow = true;
+                scene.add(wall);
+                collidableObjects.push(wall);
+            });
+            
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x8a8a9e, roughness: 0.7 });
+            for (let x = -32; x <= 32; x+=16) {
+                for (let z = -32; z <= 32; z+=16) {
+                    if (Math.abs(x) < 8 && Math.abs(z) < 8) continue;
+                    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 5), pillarMat);
+                    pillar.position.set(x, 2.5, z);
+                    pillar.receiveShadow = true;
+                    pillar.castShadow = true;
+                    scene.add(pillar);
+                    collidableObjects.push(pillar);
+                }
+            }
+            
+            const tableMat = new THREE.MeshStandardMaterial({ color: 0x8b6e5e, roughness: 0.8 });
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a });
+            const spots = [];
+            for (let x = -30; x <= 30; x+=14) {
+                for (let z = -30; z <= 30; z+=14) {
+                    if ((x===0 && z===0) || (x===3 && z===2) || (x===-35 && z===15)) continue;
+                    spots.push([x, z]);
+                }
+            }
+            spots.forEach(([x, z]) => {
+                const table = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.15, 2.8), tableMat);
+                table.position.set(x, 0.9, z);
+                table.receiveShadow = true;
+                table.castShadow = true;
+                scene.add(table);
+                collidableObjects.push(table);
+                
+                [[-1.5,0,-1.1],[1.5,0,-1.1],[-1.5,0,1.1],[1.5,0,1.1]].forEach(off => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.9), legMat);
+                    leg.position.set(x+off[0], 0.45, z+off[2]);
+                    leg.receiveShadow = true;
+                    leg.castShadow = true;
+                    scene.add(leg);
+                    collidableObjects.push(leg);
+                });
+            });
+        }
+        buildMassiveCanteen();
+
+        // --- 抽象面包人抓捕者 ---
+        const enemyGroup = new THREE.Group();
+        
+        const eBodyGeo = new THREE.SphereGeometry(1.2, 24, 16);
+        const eBodyMat = new THREE.MeshStandardMaterial({ color: 0xc48840, roughness: 0.6, emissive: new THREE.Color(0x331100), emissiveIntensity: 0.15 });
+        const eBody = new THREE.Mesh(eBodyGeo, eBodyMat);
+        eBody.scale.set(1.3, 1.1, 1.2);
+        eBody.position.y = 1.2;
+        eBody.castShadow = true;
+        eBody.receiveShadow = true;
+        enemyGroup.add(eBody);
+        
+        for (let i=0; i<8; i++) {
+            const crumb = new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshStandardMaterial({ color: 0xa06830 }));
+            crumb.position.set(Math.sin(i)*0.8, 1.2+Math.cos(i*2)*0.4, Math.cos(i)*0.8);
+            crumb.castShadow = true;
+            enemyGroup.add(crumb);
+        }
+        
+        const eEyeGeo = new THREE.SphereGeometry(0.3);
+        const eEyeMat = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: new THREE.Color(0x330000), emissiveIntensity: 0.4 });
+        const ePupilGeo = new THREE.SphereGeometry(0.15);
+        const ePupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const eyeL = new THREE.Mesh(eEyeGeo, eEyeMat);
+        eyeL.position.set(0.7, 1.5, 1.1);
+        enemyGroup.add(eyeL);
+        const pupilL = new THREE.Mesh(ePupilGeo, ePupilMat);
+        pupilL.position.set(0.85, 1.45, 1.3);
+        enemyGroup.add(pupilL);
+        const eyeR = eyeL.clone();
+        eyeR.position.set(-0.7, 1.5, 1.1);
+        enemyGroup.add(eyeR);
+        const pupilR = pupilL.clone();
+        pupilR.position.set(-0.55, 1.45, 1.3);
+        enemyGroup.add(pupilR);
+        
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7), new THREE.MeshStandardMaterial({ color: 0xb08050 }));
+        top.position.y = 2.1;
+        top.position.z = -0.1;
+        top.castShadow = true;
+        enemyGroup.add(top);
+        
+        enemyGroup.position.set(20, 1.5, 20);
+        enemyGroup.castShadow = true;
+        enemyGroup.receiveShadow = true;
+        scene.add(enemyGroup);
+        
+        const enemyGlow = new THREE.PointLight(0xff4422, 0.2);
+        enemyGlow.position.set(0, 1.5, 0);
+        enemyGroup.add(enemyGlow);
+        
+        const eLabelDiv = document.createElement('div');
+        eLabelDiv.textContent = '🍞🔥 抓捕者';
+        eLabelDiv.style.color = '#ff8866';
+        eLabelDiv.style.fontSize = '20px';
+        eLabelDiv.style.fontWeight = 'bold';
+        eLabelDiv.style.textShadow = '2px 2px 10px black';
+        const eLabel = new CSS2DObject(eLabelDiv);
+        eLabel.position.set(0, 3.2, 0);
+        enemyGroup.add(eLabel);
+
+        // --- 8个面包 ---
+        const breads = [];
+       
